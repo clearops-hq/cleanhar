@@ -311,45 +311,72 @@ function processHarObject(rawObj) {
   const errors = [];
   const slow = [];
 
-  const sensitiveHeaderRe = /^(authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|proxy-authorization)$/i;
+  const sensitiveHeaderRe = /^(authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|x-xsrf-token|proxy-authorization|api-key|x-access-token)$/i;
+  const sensitiveKeyRe = /(api_?key|access_?token|refresh_?token|id_?token|auth_?token|client_?secret|token|password|passwd|secret|samlresponse|session_?id|csrf|jwt)/i;
   const jwtRe = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g;
   const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+
+  function scrubTextBlob(txt) {
+    if (typeof txt !== "string" || !txt) return txt;
+    let out = txt;
+    if (scrubPii) {
+      out = out.replace(/("(?:password|passwd|pwd|client_secret|secret)"\s*:\s*)"[^"]*"/ig, (_, p1) => { secretsCount++; return p1 + '"[REDACTED]"'; });
+      out = out.replace(emailRe, () => { secretsCount++; return "[REDACTED_EMAIL]"; });
+    }
+    if (scrubSaml) {
+      out = out.replace(/("(?:SAMLResponse|saml_response)"\s*:\s*)"[^"]*"/ig, (_, p1) => { secretsCount++; return p1 + '"[REDACTED_SAML]"'; });
+      out = out.replace(/(SAMLResponse=)[^&\s"']+/ig, (_, p1) => { secretsCount++; return p1 + "[REDACTED_SAML]"; });
+    }
+    if (scrubAuth) {
+      out = out.replace(/("(?:access_token|refresh_token|id_token|api_key|apiKey|token|bearer)"\s*:\s*)"[^"]*"/ig, (_, p1) => { secretsCount++; return p1 + '"[REDACTED_TOKEN]"'; });
+      out = out.replace(jwtRe, () => { secretsCount++; return "[REDACTED_JWT]"; });
+    }
+    return out;
+  }
 
   entries.forEach(e => {
     const req = e.request || {};
     const res = e.response || {};
 
-    if (scrubSaml && req.url && /(api_key|token|password|secret|access_token|samlresponse)=([^&]+)/i.test(req.url)) {
-      req.url = req.url.replace(/(api_key|token|password|secret|access_token|samlresponse)=([^&]+)/ig, "$1=[REDACTED]");
-      secretsCount++;
+    if (scrubSaml && req.url && /(api_?key|access_?token|refresh_?token|id_?token|token|password|secret|samlresponse)=([^&]+)/i.test(req.url)) {
+      req.url = req.url.replace(/(api_?key|access_?token|refresh_?token|id_?token|token|password|secret|samlresponse)=([^&]+)/ig, (_, k) => {
+        secretsCount++;
+        return `${k}=[REDACTED]`;
+      });
+    }
+    if (scrubSaml && Array.isArray(req.queryString)) {
+      req.queryString.forEach(q => {
+        if (q && sensitiveKeyRe.test(q.name || "")) { q.value = "[REDACTED]"; secretsCount++; }
+      });
     }
     if (scrubAuth) {
       (req.headers || []).forEach(h => {
-        if (sensitiveHeaderRe.test(h.name)) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
+        if (sensitiveHeaderRe.test(h.name || "")) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
       });
       (res.headers || []).forEach(h => {
-        if (sensitiveHeaderRe.test(h.name)) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
+        if (sensitiveHeaderRe.test(h.name || "")) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
+      });
+      // Chrome DevTools duplicates cookies into request.cookies & response.cookies arrays
+      (req.cookies || []).forEach(c => {
+        if (c && c.value) { c.value = "[REDACTED_COOKIE]"; secretsCount++; }
+      });
+      (res.cookies || []).forEach(c => {
+        if (c && c.value) { c.value = "[REDACTED_COOKIE]"; secretsCount++; }
       });
     }
-    if (req.postData && req.postData.text) {
-      let txt = req.postData.text;
-      if (scrubPii && /"password"\s*:\s*"[^"]+"/i.test(txt)) {
-        txt = txt.replace(/"password"\s*:\s*"[^"]+"/ig, '"password":"[REDACTED]"');
-        secretsCount++;
+    if (req.postData) {
+      if (req.postData.text) req.postData.text = scrubTextBlob(req.postData.text);
+      if (Array.isArray(req.postData.params)) {
+        req.postData.params.forEach(p => {
+          if (p && (sensitiveKeyRe.test(p.name || "") || (scrubPii && /email|user/i.test(p.name || "")))) {
+            p.value = "[REDACTED]";
+            secretsCount++;
+          }
+        });
       }
-      if (scrubSaml && /"SAMLResponse"\s*:\s*"[^"]+"/i.test(txt)) {
-        txt = txt.replace(/"SAMLResponse"\s*:\s*"[^"]+"/ig, '"SAMLResponse":"[REDACTED_SAML]"');
-        secretsCount++;
-      }
-      if (scrubAuth && jwtRe.test(txt)) {
-        txt = txt.replace(jwtRe, "[REDACTED_JWT]");
-        secretsCount++;
-      }
-      if (scrubPii && emailRe.test(txt)) {
-        txt = txt.replace(emailRe, "[REDACTED_EMAIL]");
-        secretsCount++;
-      }
-      req.postData.text = txt;
+    }
+    if (res.content && res.content.text) {
+      res.content.text = scrubTextBlob(res.content.text);
     }
 
     const viaHeader = (req.headers || []).find(h => /^via$/i.test(h.name));

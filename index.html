@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CleanHAR — 100% Client-Side HAR Sanitizer, Diff &amp; Error Inspector</title>
+<meta name="description" content="Sanitize HAR files locally in your browser (zero uploads). Strip Bearer tokens, cookies, SAML, JWTs, and API keys safely, inspect 4xx/5xx/proxy errors, and diff two HAR logs." />
+<style>
+  :root {
+    --bg: #090d14;
+    --card: #111723;
+    --card2: #172031;
+    --border: #253046;
+    --text: #edf2f9;
+    --muted: #93a3ba;
+    --brand: #6366f1;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif; }
+  body { background: var(--bg); color: var(--text); line-height: 1.55; }
+  .nav {
+    max-width: 1140px; margin: 0 auto; padding: 18px 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap;
+  }
+  .logo { font-size: 18px; font-weight: 800; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
+  .logo-dot { width: 10px; height: 10px; border-radius: 99px; background: var(--ok); box-shadow: 0 0 12px var(--ok); }
+  .nav-right { display: flex; align-items: center; gap: 12px; font-size: 13px; }
+  .pill-safe {
+    padding: 5px 11px; border-radius: 99px; background: rgba(34,197,94,.12);
+    border: 1px solid rgba(34,197,94,.3); color: #86efac; font-size: 12px; font-weight: 600;
+  }
+  .container { max-width: 1140px; margin: 10px auto 64px; padding: 0 20px; }
+  .hero { text-align: center; padding: 24px 0 28px; }
+  .hero h1 { font-size: clamp(26px, 4vw, 38px); font-weight: 800; letter-spacing: -.025em; margin-bottom: 10px; }
+  .hero p { color: var(--muted); max-width: 680px; margin: 0 auto; font-size: 15px; }
+
+  .mode-tabs { display: flex; justify-content: center; gap: 8px; margin-bottom: 18px; }
+  .mtab {
+    background: var(--card); border: 1px solid var(--border); color: var(--muted);
+    padding: 9px 18px; border-radius: 10px; font-size: 13px; font-weight: 700; cursor: pointer;
+  }
+  .mtab.active { background: var(--brand); border-color: var(--brand); color: #fff; }
+
+  .mode-panel { display: none; }
+  .mode-panel.active { display: block; }
+
+  .dropzone {
+    border: 2px dashed #334361; border-radius: 16px; background: var(--card);
+    padding: 36px 24px; text-align: center; cursor: pointer; transition: .2s;
+  }
+  .dropzone.over { border-color: var(--brand); background: #151e34; }
+  .opts {
+    margin-top: 16px; display: flex; justify-content: center; gap: 16px; flex-wrap: wrap;
+    font-size: 12.5px; color: var(--muted);
+  }
+  .opts label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+  .opts input { accent-color: var(--brand); }
+  .actions { margin-top: 18px; display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; }
+  .btn { border: none; border-radius: 10px; padding: 11px 18px; font-size: 13.5px; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: var(--brand); color: #fff; }
+  .btn-secondary { background: var(--card2); color: var(--text); border: 1px solid var(--border); }
+  .btn-ok { background: var(--ok); color: #052e16; }
+  .btn:hover { filter: brightness(1.08); }
+
+  .results { display: none; margin-top: 24px; }
+  .results.show { display: block; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 18px; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px; }
+  .stat .lbl { font-size: 11px; text-transform: uppercase; color: var(--muted); font-weight: 700; }
+  .stat .val { font-size: 26px; font-weight: 800; margin-top: 4px; }
+  .grid-2 { display: grid; grid-template-columns: 1.15fr .85fr; gap: 18px; }
+  @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+  .box { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 20px; }
+  .box h3 { font-size: 15px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center; }
+  .badge { font-size: 11px; padding: 3px 8px; border-radius: 99px; font-weight: 700; }
+  .b-free { background: rgba(34,197,94,.16); color: #86efac; }
+  .b-pro { background: rgba(99,102,241,.22); color: #c7d2fe; border: 1px solid #4f46e5; }
+  .issue {
+    background: var(--card2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 12px 14px; margin-bottom: 10px; font-size: 13px;
+  }
+  .issue-head { display: flex; justify-content: space-between; font-weight: 700; margin-bottom: 4px; }
+  .code-block {
+    background: #070a10; border: 1px solid #222d42; border-radius: 10px; padding: 14px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: #dbeafe;
+    white-space: pre-wrap; line-height: 1.5; max-height: 300px; overflow-y: auto;
+  }
+  .diff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+  @media (max-width: 720px) { .diff-grid { grid-template-columns: 1fr; } }
+  .diff-drop {
+    background: var(--card); border: 1px dashed #334361; border-radius: 14px; padding: 22px; text-align: center;
+  }
+
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(4,7,12,.78); display: none; place-items: center; padding: 20px; z-index: 40;
+  }
+  .modal-bg.open { display: grid; }
+  .modal {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px; max-width: 480px; width: 100%; padding: 24px;
+  }
+  .modal h2 { font-size: 20px; margin-bottom: 8px; }
+  .modal p { font-size: 13.5px; color: var(--muted); margin-bottom: 14px; }
+  .modal input, .modal textarea {
+    width: 100%; background: var(--card2); border: 1px solid var(--border); color: var(--text);
+    border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 10px;
+  }
+  .legal-footer {
+    margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border);
+    font-size: 12px; color: var(--muted); line-height: 1.65;
+  }
+  .legal-footer strong { color: #cbd5e1; }
+</style>
+</head>
+<body>
+
+<nav class="nav">
+  <div class="logo"><span class="logo-dot"></span> CleanHAR</div>
+  <div class="nav-right">
+    <span class="pill-safe">🔒 0 Network Uploads · Verify in DevTools</span>
+    <button class="btn btn-primary" style="padding:7px 14px; font-size:12.5px;" onclick="openModal()">Pro Early Access ($9/mo)</button>
+  </div>
+</nav>
+
+<main class="container">
+  <section class="hero">
+    <h1>Sanitize, Diagnose &amp; Diff HAR Files Locally</h1>
+    <p>Stop pasting customer session tokens into ChatGPT or scrubbing 20MB JSON files by hand in VS Code. CleanHAR strips secrets in browser RAM and flags root-cause HTTP/proxy errors in 1 second.</p>
+  </section>
+
+  <div class="mode-tabs">
+    <button class="mtab active" onclick="switchMode('single', this)">🧹 Sanitize &amp; Inspect HAR</button>
+    <button class="mtab" onclick="switchMode('diff', this)">⚖️ HAR Diff (Working vs. Broken)</button>
+  </div>
+
+  <!-- MODE 1: SINGLE HAR -->
+  <div id="mode-single" class="mode-panel active">
+    <div class="dropzone" id="dropzone" onclick="document.getElementById('fileInput').click()">
+      <div style="font-size:32px; margin-bottom:6px;">📂</div>
+      <div style="font-size:16px; font-weight:700;">Drop any <code>.har</code> file here</div>
+      <div style="font-size:13px; color:var(--muted); margin-top:4px;">100% client-side JavaScript. Files never leave your computer.</div>
+      <input type="file" id="fileInput" accept=".har,.json" style="display:none" />
+      <div class="opts" onclick="event.stopPropagation()">
+        <label><input type="checkbox" id="optAuth" checked /> Auth Headers, Cookies &amp; JWTs</label>
+        <label><input type="checkbox" id="optSaml" checked /> SAML &amp; Query Tokens</label>
+        <label><input type="checkbox" id="optPii" checked /> JSON Passwords &amp; Emails (PII)</label>
+      </div>
+      <div class="actions" onclick="event.stopPropagation()">
+        <button class="btn btn-primary" onclick="loadSampleHar()">⚡ Try 1-Click Sample HAR</button>
+        <button class="btn btn-secondary" onclick="document.getElementById('fileInput').click()">Choose Local .har File</button>
+      </div>
+    </div>
+
+    <div class="results" id="results">
+      <div class="stats">
+        <div class="stat"><div class="lbl">Total Requests</div><div class="val" id="sTotal">0</div></div>
+        <div class="stat"><div class="lbl">Secrets Scrubbed</div><div class="val" id="sSecrets" style="color:var(--ok)">0</div></div>
+        <div class="stat"><div class="lbl">HTTP 4xx / 5xx Failures</div><div class="val" id="sErrors" style="color:var(--danger)">0</div></div>
+        <div class="stat"><div class="lbl">Slow Calls (&gt;2s)</div><div class="val" id="sSlow" style="color:var(--warn)">0</div></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="box">
+          <h3><span>🚨 Root-Cause &amp; Proxy Diagnostics</span><span class="badge b-free">FREE</span></h3>
+          <div id="issuesList"></div>
+          <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-ok" onclick="downloadCleanHar()">⬇ Download Sanitized .har</button>
+          </div>
+          <p style="font-size:11.5px; color:var(--muted); margin-top:10px;">
+            Safety reminder: always visually verify scrubbed files before uploading to external support portals.
+          </p>
+        </div>
+
+        <div class="box">
+          <h3><span>✨ 1-Click Jira / Linear Bug Report</span><span class="badge b-pro">PRO PREVIEW</span></h3>
+          <div class="code-block" id="jiraOut"></div>
+          <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="copyJira()">📋 Copy Escalation Summary</button>
+            <button class="btn btn-secondary" onclick="openModal()">Unlock Team Pro ($9/mo Early Bird)</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODE 2: HAR DIFF -->
+  <div id="mode-diff" class="mode-panel">
+    <div class="box">
+      <h3><span>⚖️ Compare Working HAR vs. Broken HAR (100% Local)</span><span class="badge b-free">BETA</span></h3>
+      <p style="font-size:13px; color:var(--muted); margin-bottom:16px;">Instantly spot endpoints that succeed in one session (HTTP 200) and fail (403/504) or slow down in another.</p>
+      <div class="diff-grid">
+        <div class="diff-drop">
+          <div style="font-weight:700; margin-bottom:6px;">✅ Working Session (.har)</div>
+          <input type="file" id="diffA" accept=".har,.json" style="font-size:12px; color:var(--muted)" />
+        </div>
+        <div class="diff-drop">
+          <div style="font-weight:700; margin-bottom:6px;">❌ Broken Session (.har)</div>
+          <input type="file" id="diffB" accept=".har,.json" style="font-size:12px; color:var(--muted)" />
+        </div>
+      </div>
+      <div style="display:flex; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
+        <button class="btn btn-primary" onclick="runSampleDiff()">⚡ Run Sample Working vs. Broken Diff</button>
+        <button class="btn btn-secondary" onclick="runRealDiff()">Compare Selected Files</button>
+      </div>
+      <div id="diffOut"></div>
+    </div>
+  </div>
+
+  <!-- US LEGAL PROTECTION FOOTER -->
+  <footer class="legal-footer">
+    <p style="margin-bottom:8px;">
+      <strong>PRIVACY &amp; ZERO-UPLOAD ARCHITECTURE:</strong> CleanHAR executes 100% client-side in your browser memory. Uploaded <code>.har</code> files are never transmitted to or stored on any external server. You can verify zero outbound requests in your browser DevTools Network tab.
+    </p>
+    <p style="margin-bottom:8px;">
+      <strong>WARRANTY DISCLAIMER &amp; LIMITATION OF LIABILITY ("AS IS"):</strong> THIS SOFTWARE IS PROVIDED "AS IS" AND "WITH ALL FAULTS," WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED. AUTOMATED SCRUBBING CATCHES STANDARD HEADERS, COOKIES, BEARER/JWT TOKENS, SAML PAYLOADS, AND COMMON KEY PATTERNS, BUT YOU ARE SOLELY RESPONSIBLE FOR VISUALLY VERIFYING ANY SANITIZED FILE BEFORE SHARING IT EXTERNALLY. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR DATA EXPOSURE, REGULATORY FINES, OR CONSEQUENTIAL DAMAGES.
+    </p>
+    <p>
+      <strong>TRADEMARK NOTICE:</strong> CleanHAR by <strong>ClearOps HQ</strong> is an independent utility not affiliated with or endorsed by Atlassian (Jira), Linear, Cloudflare, OpenAI, or Google. All trademarks belong to their respective owners. · <a href="https://github.com/clearops-hq/cleanhar" target="_blank" rel="noopener" style="color:#a5b4fc; text-decoration:none;">View Source on GitHub</a>
+    </p>
+  </footer>
+</main>
+
+<!-- PRO WAITLIST MODAL -->
+<div class="modal-bg" id="proModal" onclick="if(event.target===this) closeModal()">
+  <div class="modal">
+    <h2>Join CleanHAR Pro Early Access</h2>
+    <p>Lock in <strong>$9/mo forever</strong> (50% off $19/mo) when Pro launches: batch HAR scrubbing, custom regex redaction rules, Slack/Jira direct export, and saved team presets.</p>
+    <form id="waitlistForm" onsubmit="submitWaitlist(event)">
+      <input type="email" name="email" id="wlEmail" required placeholder="Work email (e.g. alex@company.com)" />
+      <textarea name="pain_point" id="wlPain" rows="3" placeholder="What's the #1 most annoying thing about debugging HAR files on your team?"></textarea>
+      <label style="display:flex; gap:8px; align-items:flex-start; font-size:11.5px; color:var(--muted); margin-bottom:12px;">
+        <input type="checkbox" name="agreed_terms" value="yes" required style="width:auto; margin-top:2px;" />
+        <span>I understand CleanHAR is provided "AS IS" as a self-help utility and agree to receive early-access updates.</span>
+      </label>
+      <div id="wlMsg" style="font-size:12.5px; margin-bottom:10px; display:none;"></div>
+      <div style="display:flex; gap:10px;">
+        <button type="submit" id="wlSubmitBtn" class="btn btn-primary" style="flex:1">Reserve 50% Off Spot</button>
+        <button type="button" class="btn btn-secondary" onclick="closeModal()">Cancel</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+let sanitizedJsonText = "";
+let diffFileA = null, diffFileB = null;
+
+const sampleHarWorking = {
+  log: {
+    version: "1.2",
+    entries: [
+      { time: 160, request: { method: "GET", url: "https://app.acmesaas.io/api/v2/me", headers: [] }, response: { status: 200, statusText: "OK", headers: [] } },
+      { time: 210, request: { method: "POST", url: "https://app.acmesaas.io/api/v2/sso/token", headers: [] }, response: { status: 200, statusText: "OK", headers: [] } },
+      { time: 490, request: { method: "GET", url: "https://app.acmesaas.io/api/v2/reports/export?range=90d", headers: [] }, response: { status: 200, statusText: "OK", headers: [] } }
+    ]
+  }
+};
+
+const sampleHarBroken = {
+  log: {
+    version: "1.2",
+    entries: [
+      {
+        time: 185,
+        request: {
+          method: "GET",
+          url: "https://app.acmesaas.io/api/v2/me?api_key=sk_live_983475983475",
+          headers: [
+            { name: "Authorization", value: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SECRET_SIG" },
+            { name: "Cookie", value: "session_id=9f8a7b6c5d4e; HttpOnly_sid=xyz123" }
+          ]
+        },
+        response: { status: 200, statusText: "OK", headers: [{ name: "Set-Cookie", value: "refresh=supersecret" }] }
+      },
+      {
+        time: 412,
+        request: {
+          method: "POST",
+          url: "https://app.acmesaas.io/api/v2/sso/token",
+          headers: [
+            { name: "Authorization", value: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.SECRET" },
+            { name: "X-API-Key", value: "prod_key_884422" },
+            { name: "Via", value: "1.1 corp-proxy.clientbank.local (squid/5.7)" }
+          ],
+          postData: { text: "{\"email\":\"john.doe@clientbank.com\",\"password\":\"Summer2026!\",\"SAMLResponse\":\"PHNhbWxwOlJlc3BvbnNlPkZBS0U8L3NhbWxwOlJlc3BvbnNlPg==\"}" }
+        },
+        response: { status: 403, statusText: "Forbidden (Proxy/WAF Block)", headers: [] }
+      },
+      {
+        time: 8420,
+        request: {
+          method: "GET",
+          url: "https://app.acmesaas.io/api/v2/reports/export?range=90d",
+          headers: [{ name: "Cookie", value: "session_id=9f8a7b6c5d4e" }]
+        },
+        response: { status: 504, statusText: "Gateway Timeout", headers: [] }
+      }
+    ]
+  }
+};
+
+function processHarObject(rawObj) {
+  const clone = JSON.parse(JSON.stringify(rawObj));
+  const entries = (clone.log && clone.log.entries) ? clone.log.entries : [];
+  const scrubAuth = document.getElementById('optAuth').checked;
+  const scrubSaml = document.getElementById('optSaml').checked;
+  const scrubPii = document.getElementById('optPii').checked;
+
+  let secretsCount = 0;
+  const errors = [];
+  const slow = [];
+
+  const sensitiveHeaderRe = /^(authorization|cookie|set-cookie|x-api-key|x-auth-token|x-csrf-token|proxy-authorization)$/i;
+  const jwtRe = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g;
+  const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+
+  entries.forEach(e => {
+    const req = e.request || {};
+    const res = e.response || {};
+
+    if (scrubSaml && req.url && /(api_key|token|password|secret|access_token|samlresponse)=([^&]+)/i.test(req.url)) {
+      req.url = req.url.replace(/(api_key|token|password|secret|access_token|samlresponse)=([^&]+)/ig, "$1=[REDACTED]");
+      secretsCount++;
+    }
+    if (scrubAuth) {
+      (req.headers || []).forEach(h => {
+        if (sensitiveHeaderRe.test(h.name)) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
+      });
+      (res.headers || []).forEach(h => {
+        if (sensitiveHeaderRe.test(h.name)) { h.value = "[REDACTED_BY_CLEANHAR]"; secretsCount++; }
+      });
+    }
+    if (req.postData && req.postData.text) {
+      let txt = req.postData.text;
+      if (scrubPii && /"password"\s*:\s*"[^"]+"/i.test(txt)) {
+        txt = txt.replace(/"password"\s*:\s*"[^"]+"/ig, '"password":"[REDACTED]"');
+        secretsCount++;
+      }
+      if (scrubSaml && /"SAMLResponse"\s*:\s*"[^"]+"/i.test(txt)) {
+        txt = txt.replace(/"SAMLResponse"\s*:\s*"[^"]+"/ig, '"SAMLResponse":"[REDACTED_SAML]"');
+        secretsCount++;
+      }
+      if (scrubAuth && jwtRe.test(txt)) {
+        txt = txt.replace(jwtRe, "[REDACTED_JWT]");
+        secretsCount++;
+      }
+      if (scrubPii && emailRe.test(txt)) {
+        txt = txt.replace(emailRe, "[REDACTED_EMAIL]");
+        secretsCount++;
+      }
+      req.postData.text = txt;
+    }
+
+    const viaHeader = (req.headers || []).find(h => /^via$/i.test(h.name));
+    if (res.status >= 400) {
+      errors.push({
+        method: req.method, url: req.url, status: res.status,
+        text: res.statusText || "", time: Math.round(e.time || 0),
+        proxy: viaHeader ? viaHeader.value : null
+      });
+    }
+    if ((e.time || 0) > 2000) {
+      slow.push({ method: req.method, url: req.url, status: res.status, time: Math.round(e.time || 0) });
+    }
+  });
+
+  sanitizedJsonText = JSON.stringify(clone, null, 2);
+  document.getElementById('sTotal').textContent = entries.length;
+  document.getElementById('sSecrets').textContent = secretsCount;
+  document.getElementById('sErrors').textContent = errors.length;
+  document.getElementById('sSlow').textContent = slow.length;
+
+  const list = document.getElementById('issuesList');
+  let html = "";
+  errors.forEach(er => {
+    html += `<div class="issue">
+      <div class="issue-head"><span style="color:#f87171">HTTP ${er.status} ${er.text}</span><span>${er.time} ms</span></div>
+      <div style="color:#cbd5e1; word-break:break-all;"><code>${er.method} ${er.url}</code></div>
+      ${er.proxy ? `<div style="margin-top:5px; font-size:12px; color:#fde68a;">⚠️ Corporate Proxy Detected: <code>${er.proxy}</code></div>` : ''}
+    </div>`;
+  });
+  slow.forEach(sl => {
+    html += `<div class="issue">
+      <div class="issue-head"><span style="color:#fbbf24">🐢 Slow Response (&gt;2000ms)</span><span>${sl.time} ms</span></div>
+      <div style="color:#cbd5e1; word-break:break-all;"><code>${sl.method} ${sl.url}</code></div>
+    </div>`;
+  });
+  if (!html) html = `<div class="issue">✅ Clean capture: zero HTTP 4xx/5xx errors or slow calls (&gt;2s).</div>`;
+  list.innerHTML = html;
+
+  const topErr = errors[0] ? `HTTP ${errors[0].status} on ${errors[0].method} ${errors[0].url}` : "No fatal HTTP errors";
+  document.getElementById('jiraOut').textContent =
+`[L2 ESCALATION] ${topErr}
+
+Sanitization Summary:
+- Processed locally via CleanHAR (${entries.length} requests; ${secretsCount} tokens/cookies/PII fields redacted).
+
+Failed Endpoints:
+${errors.map(e => `- HTTP ${e.status} (${e.text}) | ${e.method} ${e.url} [${e.time}ms]${e.proxy ? ' | Proxy: ' + e.proxy : ''}`).join('\n') || '- None'}
+
+Latency Bottlenecks (>2s):
+${slow.map(s => `- ${s.time}ms | ${s.method} ${s.url}`).join('\n') || '- None'}
+
+Draft Customer Reply:
+"Hi! We analyzed your sanitized network trace. Your corporate proxy/WAF is returning HTTP 403 on POST /api/v2/sso/token, and the 90-day export hit a 504 timeout after 8.4s. Could your IT team whitelist the endpoint and test again?"`;
+
+  document.getElementById('results').classList.add('show');
+}
+
+function loadSampleHar() { processHarObject(sampleHarBroken); }
+
+function downloadCleanHar() {
+  if (!sanitizedJsonText) return;
+  const blob = new Blob([sanitizedJsonText], { type: "application/json" });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = "cleanhar_sanitized.har";
+  a.click();
+}
+
+function copyJira() {
+  navigator.clipboard.writeText(document.getElementById('jiraOut').textContent);
+  alert("Escalation summary copied!");
+}
+
+function compareHars(harA, harB) {
+  const mapA = new Map();
+  (harA.log?.entries || []).forEach(e => {
+    const key = `${e.request?.method} ${(e.request?.url || '').split('?')[0]}`;
+    mapA.set(key, { status: e.response?.status, time: Math.round(e.time || 0) });
+  });
+  const diffs = [];
+  (harB.log?.entries || []).forEach(e => {
+    const key = `${e.request?.method} ${(e.request?.url || '').split('?')[0]}`;
+    const bStatus = e.response?.status;
+    const bTime = Math.round(e.time || 0);
+    const a = mapA.get(key);
+    if (!a) {
+      diffs.push({ key, note: `Only in Broken HAR → HTTP ${bStatus} (${bTime}ms)`, sev: 'warn' });
+    } else if (a.status !== bStatus || bTime > a.time * 3) {
+      diffs.push({ key, note: `Working: HTTP ${a.status} (${a.time}ms)  →  Broken: HTTP ${bStatus} (${bTime}ms)`, sev: 'danger' });
+    }
+  });
+  const out = document.getElementById('diffOut');
+  out.innerHTML = diffs.length
+    ? diffs.map(d => `<div class="issue"><div class="issue-head"><span style="color:${d.sev==='danger'?'#f87171':'#fbbf24'}">${d.note}</span></div><code>${d.key}</code></div>`).join('')
+    : `<div class="issue">✅ No status-code or major latency regressions found between the two HAR files.</div>`;
+}
+
+function runSampleDiff() { compareHars(sampleHarWorking, sampleHarBroken); }
+function runRealDiff() {
+  if (!diffFileA || !diffFileB) return alert("Please select both Working and Broken .har files first (or click Sample Diff).");
+  compareHars(diffFileA, diffFileB);
+}
+
+document.getElementById('diffA').addEventListener('change', e => loadDiffFile(e.target.files[0], obj => diffFileA = obj));
+document.getElementById('diffB').addEventListener('change', e => loadDiffFile(e.target.files[0], obj => diffFileB = obj));
+function loadDiffFile(file, cb) {
+  if (!file) return;
+  const r = new FileReader();
+  r.onload = () => { try { cb(JSON.parse(r.result)); } catch { alert("Invalid HAR JSON"); } };
+  r.readAsText(file);
+}
+
+const dz = document.getElementById('dropzone');
+dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); if (e.dataTransfer.files[0]) readHar(e.dataTransfer.files[0]); });
+document.getElementById('fileInput').addEventListener('change', e => { if (e.target.files[0]) readHar(e.target.files[0]); });
+function readHar(file) {
+  const r = new FileReader();
+  r.onload = () => { try { processHarObject(JSON.parse(r.result)); } catch { alert("Could not parse HAR JSON."); } };
+  r.readAsText(file);
+}
+
+function switchMode(m, btn) {
+  document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.mtab').forEach(b => b.classList.remove('active'));
+  document.getElementById('mode-' + m).classList.add('active');
+  btn.classList.add('active');
+}
+function openModal() { document.getElementById('proModal').classList.add('open'); }
+function closeModal() { document.getElementById('proModal').classList.remove('open'); }
+async function submitWaitlist(e) {
+  e.preventDefault();
+  const btn = document.getElementById('wlSubmitBtn');
+  const msg = document.getElementById('wlMsg');
+  const email = document.getElementById('wlEmail').value.trim();
+  const pain = document.getElementById('wlPain').value.trim();
+
+  btn.disabled = true;
+  btn.textContent = "Reserving...";
+  msg.style.display = "none";
+
+  try {
+    const res = await fetch("https://formspree.io/f/mljnjlao", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Accept": "application/json" },
+      body: JSON.stringify({
+        email,
+        pain_point: pain || "(not provided)",
+        agreed_terms: "Yes (Click-Wrap AS-IS)",
+        source: "CleanHAR Web App",
+        _subject: "New CleanHAR Pro Early Access Signup"
+      })
+    });
+    if (res.ok) {
+      msg.style.display = "block";
+      msg.style.color = "#86efac";
+      msg.textContent = `✅ Spot reserved for ${email}! We'll email you your 50%-off early access link when Pro drops.`;
+      document.getElementById('waitlistForm').reset();
+      btn.textContent = "Reserved!";
+      setTimeout(() => { btn.disabled = false; btn.textContent = "Reserve 50% Off Spot"; }, 2500);
+    } else {
+      throw new Error("Form submission failed");
+    }
+  } catch (err) {
+    msg.style.display = "block";
+    msg.style.color = "#f87171";
+    msg.textContent = "⚠️ Could not submit right now. Please check your connection and try again.";
+    btn.disabled = false;
+    btn.textContent = "Reserve 50% Off Spot";
+  }
+}
+</script>
+</body>
+</html>

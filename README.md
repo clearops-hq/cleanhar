@@ -2,7 +2,7 @@
 
 **100% client-side HAR sanitizer, diff tool, and HTTP/proxy root-cause inspector.**
 
-- **Live App:** https://clearops-hq.github.io/cleanhar/
+- **Live App:** https://clearopstools.com/cleanhar/
 - **Zero-Upload Privacy:** Runs strictly in browser RAM using client-side JavaScript. Uploaded `.har` files never leave your machine (verify zero outbound requests in your browser DevTools Network tab).
 
 ## Why CleanHAR?

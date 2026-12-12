@@ -265,7 +265,11 @@ const sampleHarBroken = {
         time: 185,
         request: {
           method: "GET",
-          url: "https://app.acmesaas.io/api/v2/me?api_key=sk_live_983475983475",
+          url: "https://app.acmesaas.io/api/v2/me?api_key=sk_live_983475983475&customer_email=john.doe@clientbank.com",
+        queryString: [
+          { name: "api_key", value: "sk_live_983475983475" },
+          { name: "customer_email", value: "john.doe@clientbank.com" }
+        ],
           headers: [
             { name: "Authorization", value: "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SECRET_SIG" },
             { name: "Cookie", value: "session_id=9f8a7b6c5d4e; HttpOnly_sid=xyz123" }
@@ -315,6 +319,7 @@ function processHarObject(rawObj) {
   const sensitiveKeyRe = /(api_?key|access_?token|refresh_?token|id_?token|auth_?token|client_?secret|token|password|passwd|secret|samlresponse|session_?id|csrf|jwt)/i;
   const jwtRe = /eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{4,}/g;
   const emailRe = /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g;
+  const encodedEmailRe = /[a-zA-Z0-9._%+-]+%40[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/ig;
 
   function scrubTextBlob(txt) {
     if (typeof txt !== "string" || !txt) return txt;
@@ -344,9 +349,24 @@ function processHarObject(rawObj) {
         return `${k}=[REDACTED]`;
       });
     }
-    if (scrubSaml && Array.isArray(req.queryString)) {
+    if (scrubPii && req.url) {
+      if (emailRe.test(req.url)) {
+        req.url = req.url.replace(emailRe, () => { secretsCount++; return "[REDACTED_EMAIL]"; });
+      }
+      if (encodedEmailRe.test(req.url)) {
+        req.url = req.url.replace(encodedEmailRe, () => { secretsCount++; return "[REDACTED_EMAIL]"; });
+      }
+    }
+    if (Array.isArray(req.queryString)) {
       req.queryString.forEach(q => {
-        if (q && sensitiveKeyRe.test(q.name || "")) { q.value = "[REDACTED]"; secretsCount++; }
+        if (!q || !q.value) return;
+        if (scrubSaml && sensitiveKeyRe.test(q.name || "")) {
+          q.value = "[REDACTED]";
+          secretsCount++;
+        } else if (scrubPii && (emailRe.test(q.value) || encodedEmailRe.test(q.value) || /email/i.test(q.name || ""))) {
+          q.value = "[REDACTED_EMAIL]";
+          secretsCount++;
+        }
       });
     }
     if (scrubAuth) {

@@ -106,6 +106,22 @@
     width: 100%; background: var(--card2); border: 1px solid var(--border); color: var(--text);
     border-radius: 10px; padding: 10px 12px; font-size: 13.5px; margin-bottom: 10px;
   }
+  .bridge-banner {
+    margin-top: 24px; background: linear-gradient(135deg, rgba(56,189,248,.10), rgba(99,102,241,.09));
+    border: 1px solid rgba(56,189,248,.32); border-radius: 14px; padding: 18px 20px;
+    display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap;
+  }
+  .bridge-banner h4 { font-size: 15px; font-weight: 800; color: #f1f5f9; margin-bottom: 4px; }
+  .bridge-banner p { font-size: 13px; color: var(--muted); max-width: 650px; }
+  .bridge-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+  .bridge-link {
+    display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 9px;
+    font-size: 13px; font-weight: 700; text-decoration: none;
+  }
+  .bridge-link.primary { background: #38bdf8; color: #071521; }
+  .bridge-link.secondary { background: var(--card2); color: #e2e8f0; border: 1px solid var(--border); }
+  .bridge-link:hover { filter: brightness(1.08); }
+
   .legal-footer {
     margin-top: 48px; padding-top: 22px; border-top: 1px solid var(--border);
     font-size: 12px; color: var(--muted); line-height: 1.65;
@@ -118,8 +134,9 @@
 <nav class="nav">
   <div class="logo"><span class="logo-dot"></span> CleanHAR</div>
   <div class="nav-right">
-    <span class="pill-safe">🔒 0 Network Uploads · Verify in DevTools</span>
-    <button class="btn btn-primary" style="padding:7px 14px; font-size:12.5px;" onclick="openModal()">Pro Early Access ($9/mo)</button>
+    <span class="pill-safe">🔒 100% Free · 0 Network Uploads</span>
+    <a href="https://clearopstools.com/cyber-insurance-kit/" style="color:#7dd3fc; text-decoration:none; font-weight:700;">🛡️ Cyber Insurance Kit</a>
+    <button class="btn btn-secondary" style="padding:7px 14px; font-size:12.5px;" onclick="openModal()">Chrome Extension Waitlist</button>
   </div>
 </nav>
 
@@ -173,12 +190,23 @@
         </div>
 
         <div class="box">
-          <h3><span>✨ 1-Click Jira / Linear Bug Report</span><span class="badge b-pro">PRO PREVIEW</span></h3>
+          <h3><span>✨ 1-Click Jira / Linear Bug Report</span><span class="badge b-free">FREE</span></h3>
           <div class="code-block" id="jiraOut"></div>
           <div style="margin-top:12px; display:flex; gap:10px; flex-wrap:wrap;">
             <button class="btn btn-primary" onclick="copyJira()">📋 Copy Escalation Summary</button>
-            <button class="btn btn-secondary" onclick="openModal()">Unlock Team Pro ($9/mo Early Bird)</button>
+            <button class="btn btn-secondary" onclick="openModal()">Get Chrome Extension Updates</button>
           </div>
+        </div>
+      </div>
+
+      <div class="bridge-banner">
+        <div>
+          <h4>🛡️ Prepping for a 2026 Cyber Insurance Renewal or M365 Audit?</h4>
+          <p>Same local-first, zero-upload mindset from ClearOps HQ: 40-point underwriter evidence tracker, 3 read-only Microsoft Graph MFA/Admin PowerShell scripts, and NIST 800-61 IRP templates.</p>
+        </div>
+        <div class="bridge-actions">
+          <a class="bridge-link primary" href="https://clearopshq.gumroad.com/l/cyber-insurance-kit" target="_blank" rel="noopener">Get Full Evidence Kit ($69) →</a>
+          <a class="bridge-link secondary" href="https://clearopstools.com/cyber-insurance-kit/" target="_blank" rel="noopener">Free 20-Point Checklist</a>
         </div>
       </div>
     </div>
@@ -207,6 +235,18 @@
     </div>
   </div>
 
+  <!-- CLEAROPS ECOSYSTEM BRIDGE -->
+  <section class="bridge-banner" style="margin-top:28px;">
+    <div>
+      <h4>🛡️ Need Underwriter Proof for Cyber Insurance Renewals (M365 + EDR + Backups)?</h4>
+      <p>Built by the same ClearOps HQ team: grab our free 20-Point Claim-Denial Gotcha Checklist (CSV) or the full 40-Point Evidence Pack + 3 Read-Only PowerShell Audit Scripts.</p>
+    </div>
+    <div class="bridge-actions">
+      <a class="bridge-link primary" href="https://clearopstools.com/cyber-insurance-kit/" target="_blank" rel="noopener">Explore Cyber Insurance Kit →</a>
+      <a class="bridge-link secondary" href="https://clearopshq.gumroad.com/l/cyber-insurance-kit" target="_blank" rel="noopener">Buy Full ZIP ($69 Early Bird)</a>
+    </div>
+  </section>
+
   <!-- US LEGAL PROTECTION FOOTER -->
   <footer class="legal-footer">
     <p style="margin-bottom:8px;">
@@ -224,8 +264,8 @@
 <!-- PRO WAITLIST MODAL -->
 <div class="modal-bg" id="proModal" onclick="if(event.target===this) closeModal()">
   <div class="modal">
-    <h2>Join CleanHAR Pro Early Access</h2>
-    <p>Lock in <strong>$9/mo forever</strong> (50% off $19/mo) when Pro launches: batch HAR scrubbing, custom regex redaction rules, Slack/Jira direct export, and saved team presets.</p>
+    <h2>CleanHAR Chrome Extension Waitlist</h2>
+    <p>CleanHAR web stays <strong>100% free &amp; local</strong>. Join early access for our Manifest V3 Chrome Extension: 1-click DevTools capture &amp; scrub, AADSTS/JWT claim decoder, custom corporate regex rules, and batch redaction.</p>
     <form id="waitlistForm" onsubmit="submitWaitlist(event)">
       <input type="email" name="email" id="wlEmail" required placeholder="Work email (e.g. alex@company.com)" />
       <textarea name="pain_point" id="wlPain" rows="3" placeholder="What's the #1 most annoying thing about debugging HAR files on your team?"></textarea>
